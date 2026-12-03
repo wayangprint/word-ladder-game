@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Word Ladder — The Word That Grows</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #0d0a18; }
+  body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; color: #f5f1ff; }
+  #app { position: fixed; inset: 0; }
+  #stage { position: absolute; left: 50%; top: 50%; width: 1280px; height: 720px;
+    transform: translate(-50%, -50%); transform-origin: center center;
+    background: linear-gradient(160deg, #1a1230 0%, #141021 55%, #1e1436 100%);
+    padding: 18px 28px; }
+  #status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  [hidden] { display: none !important; }
+  .btn { font: inherit; font-weight: 700; color: #f5f1ff; background: #332a52; border: 2px solid #4d3f7d;
+    border-radius: 10px; padding: 12px 22px; cursor: pointer; }
+  .btn:hover { border-color: #ffd23f; }
+  .btn.primary { background: #ffd23f; color: #241a00; border-color: #ffd23f; font-size: 18px; }
+  .btn.primary:hover { filter: brightness(1.08); }
+  .btn.ghost { background: transparent; }
+
+  /* ---- title screen ---- */
+  #screen-title { text-align: center; }
+  .game-title { font-size: 64px; font-weight: 900; letter-spacing: 4px; margin: 2px 0 0; color: #ffd23f;
+    text-shadow: 0 4px 0 #7a5b00, 0 8px 24px rgba(0,0,0,.5); }
+  .game-sub { font-size: 22px; color: #b3a8d6; margin: 2px 0 10px; }
+  .twist { display: inline-block; background: #2c2447; border: 2px solid #ffd23f; border-radius: 12px;
+    padding: 10px 18px; font-size: 19px; line-height: 1.45; max-width: 1020px; }
+  .twist b { color: #ffd23f; }
+  .twist .down { color: #ff8fa3; }
+  #title-ladder { margin: 12px 0 4px; }
+  .ladder-word { display: inline-block; font-weight: 800; color: #8fe3ae; margin: 0 6px; }
+  .ladder-arrow { color: #b3a8d6; font-size: 13px; margin: 0 2px; }
+  .howto-panel { background: #221a38; border: 2px solid #3d2f66; border-radius: 12px; text-align: left;
+    padding: 12px 20px; margin: 10px auto 12px; max-width: 1020px; font-size: 16.5px; line-height: 1.5; }
+  .howto-panel h2 { margin: 0 0 4px; font-size: 17px; color: #ffd23f; letter-spacing: 1px; }
+  .howto-panel ul { margin: 4px 0; padding-left: 22px; }
+  .howto-panel li { margin: 2px 0; }
+  .howto-panel .keys { color: #8fe3ae; font-weight: 700; }
+  .mode-row { display: flex; gap: 14px; justify-content: center; margin-top: 6px; }
+  .mode-row .btn { min-width: 260px; }
+  .mode-row small { display: block; font-weight: 400; font-size: 13px; color: #5a4a00; margin-top: 4px; }
+  #title-best { margin-top: 12px; color: #b3a8d6; font-size: 15px; }
+
+  /* ---- play screen ---- */
+  #hud { display: flex; gap: 18px; align-items: flex-end; }
+  .hud-item { min-width: 110px; }
+  .hud-label { display: block; font-size: 12px; letter-spacing: 2px; color: #b3a8d6; }
+  .hud-value { font-size: 28px; font-weight: 800; }
+  .hud-value.hearts { color: #ff5d8f; letter-spacing: 2px; }
+  .timer-wrap { flex: 1; }
+  .timer { height: 14px; background: #2c2447; border-radius: 7px; overflow: hidden; border: 1px solid #4d3f7d; }
+  .timer-fill { height: 100%; background: #3fbf6f; transition: width .2s linear; }
+  .timer.low .timer-fill { background: #e5534b; }
+  #clue { text-align: center; margin-top: 8px; }
+  .clue-label { font-size: 13px; letter-spacing: 2px; color: #b3a8d6; }
+  .clue-text { font-size: 26px; font-weight: 700; margin-top: 2px; }
+  #slots { display: flex; gap: 8px; justify-content: center; margin-top: 10px; }
+  .slot { width: 52px; height: 58px; display: flex; align-items: center; justify-content: center;
+    font-size: 30px; font-weight: 800; background: #2c2447; border: 2px solid #4d3f7d; border-radius: 8px; color: #8b93a3; }
+  .slot.revealed { color: #ffd23f; border-color: #ffd23f; }
+  .slot.typed { color: #f5f1ff; border-color: #f5f1ff; }
+  #board { min-height: 96px; margin-top: 10px; display: flex; flex-direction: column; gap: 6px; align-items: center; }
+  #ladder-track { display: flex; gap: 8px; justify-content: center; margin-top: 8px; }
+  .rung-step { font-size: 13px; font-weight: 700; color: #8b93a3; background: #221a38;
+    border: 1px solid #3d2f66; border-radius: 8px; padding: 6px 10px; }
+  .rung-step.done { color: #8fe3ae; border-color: #3fbf6f; }
+  .rung-step.now { color: #241a00; background: #ffd23f; border-color: #ffd23f; }
+  .rung-step.boss-step.now { background: #ff5d8f; border-color: #ff5d8f; color: #fff; }
+  .board-hint { color: #b3a8d6; font-size: 15px; max-width: 760px; text-align: center; line-height: 1.5; padding-top: 18px; }
+  .guess-row { display: flex; gap: 6px; }
+  .tile { width: 40px; height: 40px; display: flex; align-items: center; justify-content: center;
+    font-size: 22px; font-weight: 800; border-radius: 6px; color: #fff; }
+  .tile.green { background: #3fbf6f; }
+  .tile.yellow { background: #e8b93c; color: #241a00; }
+  .tile.grey { background: #4a4360; }
+  #message { min-height: 26px; text-align: center; }
+  .message { font-size: 16px; color: #ffd23f; font-weight: 700; }
+  .relics-line { text-align: center; font-size: 14px; color: #b3a8d6; min-height: 20px; }
+  .relic-chip { background: #3d2f66; border-radius: 6px; padding: 2px 8px; color: #f5f1ff; }
+  #keyboard { margin-top: 4px; }
+  .key-row { display: flex; gap: 6px; justify-content: center; margin-top: 6px; }
+  .key { font: inherit; font-weight: 700; font-size: 16px; color: #f5f1ff; background: #332a52;
+    border: 1px solid #4d3f7d; border-radius: 6px; min-width: 42px; height: 44px; padding: 0 10px; cursor: pointer; }
+  .key:hover { border-color: #ffd23f; }
+  .key.wide { min-width: 96px; }
+  .key.green { background: #3fbf6f; }
+  .key.yellow { background: #e8b93c; color: #241a00; }
+  .key.grey { background: #4a4360; color: #8b93a3; }
+  .play-footer { display: flex; gap: 10px; justify-content: center; margin-top: 10px; }
+  .play-footer .btn { padding: 8px 16px; font-size: 14px; }
+
+  /* ---- relic draft ---- */
+  #screen-relic { text-align: center; padding-top: 120px; }
+  .relic-title { font-size: 30px; font-weight: 900; color: #ffd23f; }
+  .relic-row { display: flex; gap: 18px; justify-content: center; margin-top: 26px; }
+  .relic-card { font: inherit; width: 260px; min-height: 150px; background: #2c2447; color: #f5f1ff;
+    border: 2px solid #4d3f7d; border-radius: 14px; padding: 18px; cursor: pointer; text-align: center; }
+  .relic-card:hover { border-color: #ffd23f; transform: translateY(-3px); }
+  .relic-key { display: block; font-size: 12px; letter-spacing: 2px; color: #b3a8d6; margin-bottom: 6px; }
+  .relic-name { display: block; font-size: 20px; font-weight: 800; color: #ffd23f; margin-bottom: 8px; }
+  .relic-text { font-size: 15px; line-height: 1.45; color: #d9d2f0; }
+  .relic-sub { margin-top: 24px; color: #b3a8d6; font-size: 15px; }
+
+  /* ---- game over ---- */
+  #screen-over { text-align: center; padding-top: 90px; }
+  .over-title { font-size: 44px; font-weight: 900; color: #ffd23f; }
+  .over-sub { font-size: 19px; color: #d9d2f0; margin-top: 10px; }
+  .over-stats { display: flex; gap: 40px; justify-content: center; margin-top: 34px; }
+  .over-stats b { display: block; font-size: 34px; margin-top: 4px; }
+  .over-buttons { display: flex; gap: 14px; justify-content: center; margin-top: 40px; }
+
+  /* ---- how-to overlay ---- */
+  #howto { position: absolute; inset: 0; background: rgba(13, 10, 24, .88); display: flex;
+    align-items: center; justify-content: center; z-index: 10; }
+  #howto .howto-panel { max-width: 760px; font-size: 18px; padding: 22px 28px; }
+  #howto .btn { margin-top: 12px; }
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="stage">
+    <section id="screen-title">
+      <h1 class="game-title">WORD LADDER</h1>
+      <p class="game-sub">The Word That Grows — a word game people want to play</p>
+      <div class="twist">🌱 <b>Solve a word → the next word grows 1 letter LONGER.</b><br>
+      <span class="down">Miss a word → the next word SHRINKS 1 letter shorter.</span><br>
+      Climb from 3 letters to the 9-letter <b>BOSS WORD</b> before your hearts melt away.</div>
+      <div id="title-ladder"></div>
+      <div class="howto-panel">
+        <h2>HOW TO PLAY</h2>
+        <ul>
+          <li>Read the <b>clue</b>, guess the word: type letters, press <span class="keys">ENTER</span>. First letter is free.</li>
+          <li><b style="color:#3fbf6f">Green</b> = right letter, right spot · <b style="color:#e8b93c">Yellow</b> = in the word, wrong spot · <b style="color:#8b93a3">Grey</b> = not in it. 3 guesses per word.</li>
+          <li>Beat the <b>melting timer</b> — it gets shorter as words get longer. Combos multiply your score.</li>
+          <li>After rungs 2, 4 and 6, draft a <b>relic</b>: Hint Lens, Time Freeze, Second Chance, Double Points or Free Guess. Click it or press <span class="keys">1 / 2 / 3</span>.</li>
+          <li>3 hearts. Story ends at the boss; Endless climbs until your hearts run out.</li>
+        </ul>
+        <div><span class="keys">Keyboard:</span> type letters · ENTER submit · ⌫ delete &nbsp;·&nbsp; <span class="keys">Mouse:</span> click the on-screen keys</div>
+      </div>
+      <div class="mode-row">
+        <button class="btn primary" data-action="story">▶ STORY<small>Climb 3 → 8 letters, beat the 9-letter boss</small></button>
+        <button class="btn primary" data-action="endless">∞ ENDLESS<small>Climb until your hearts run out</small></button>
+      </div>
+      <div id="title-best"></div>
+    </section>
+
+    <section id="screen-play" hidden>
+      <div id="hud"></div>
+      <div id="clue"></div>
+      <div id="slots"></div>
+      <div id="board"></div>
+      <div id="ladder-track"></div>
+      <div id="message"></div>
+      <div id="relics-owned"></div>
+      <div id="keyboard"></div>
+      <div class="play-footer">
+        <button class="btn ghost" data-action="howto">? HOW TO PLAY</button>
+        <button class="btn ghost" data-action="menu">MENU</button>
+      </div>
+    </section>
+
+    <section id="screen-relic" hidden>
+      <div id="relic-cards"></div>
+    </section>
+
+    <section id="screen-over" hidden>
+      <div id="over-body"></div>
+    </section>
+
+    <div id="howto" hidden>
+      <div class="howto-panel">
+        <h2>HOW TO PLAY — WORD LADDER</h2>
+        <ul>
+          <li><b>Solve a word → the next word grows 1 letter LONGER. Miss → it SHRINKS 1 letter.</b></li>
+          <li>Guess from the clue. First letter is free. 3 guesses per word.</li>
+          <li><b style="color:#3fbf6f">Green</b> = right letter, right spot · <b style="color:#e8b93c">Yellow</b> = in the word, wrong spot · <b style="color:#8b93a3">Grey</b> = not in it.</li>
+          <li>Beat the melting timer. Combos multiply your score. 3 hearts.</li>
+          <li>Relic draft after rungs 2, 4 and 6. Story ends at the 9-letter boss; Endless never ends.</li>
+        </ul>
+        <div><span class="keys">Type letters · ENTER submit · ⌫ delete · or click the on-screen keys · ESC close</span></div>
+        <button class="btn primary" data-action="howto-close">GOT IT — BACK TO THE GAME</button>
+      </div>
+    </div>
+  </div>
+  <p id="status" role="status" aria-live="polite"></p>
+</div>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
